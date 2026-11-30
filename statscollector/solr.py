@@ -76,25 +76,14 @@ def stats():
 
 
 def bibcodes():
-    solr_url = config.get('SOLR_URL')
-    query = 'select?fl=bibcode&cursorMark={}&q=*%3A*&rows=20000&sort=bibcode%20asc%2Cid%20asc&wt=json'
     bibcodes = []
+    solr_url = config.get('SOLR_URL')
+    params = {"q": "*:*", "fl": "bibcode", "sort": "bibcode asc"}
 
     try:
-        current_cursormark = '*'
-        last_cursormark = None
-        while current_cursormark != last_cursormark:
-            url = urljoin(solr_url, query.format(current_cursormark))
-            r = requests.get(url)
-            r.raise_for_status()
-            last_cursormark = current_cursormark
-            j = r.json()
-            current_cursormark = j.get('nextCursorMark')
-            docs = j.get('response', {}).get('docs', [])
-            bibcodes.extend(x['bibcode'] for x in docs)
-    except:
-        logger.exception("Failed retrieving bibcodes from solr")
-        return []
+        print("lol")
+    except Exception as err:
+        logger.warning("Failed to export a list of bibcodes from Solr: %s" % err)
     else:
         return bibcodes
 
