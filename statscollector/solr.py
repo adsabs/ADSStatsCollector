@@ -84,8 +84,9 @@ def bibcodes():
     params = {"q": "*:*", "fl": "bibcode", "sort": "bibcode asc"}
 
     try:
-        client = httpx.Client(http1=False, http2=True, timeout=httpx.Timeout(30, read=None))
+        client = httpx.Client(http1=False, http2=True, timeout=httpx.Timeout(30, read=15))
         with client, client.stream("GET", export_url, params=params) as resp:
+            resp.raise_for_status()
             events = ijson.sendable_list()
             parser = ijson.parse_coro(events)
             for chunk in resp.iter_bytes():
@@ -99,6 +100,7 @@ def bibcodes():
             parser.close()
     except Exception as err:
         logger.warning("Failed to export a list of bibcodes from Solr: %s" % err)
+        return []
     else:
         return bibcodes
 
