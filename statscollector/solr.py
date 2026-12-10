@@ -1,3 +1,5 @@
+import httpx
+import ijson
 import requests
 from urllib.parse import urljoin
 from .setup import config, logger
@@ -76,24 +78,28 @@ def stats():
 
 
 def bibcodes():
-    solr_url = config.get('SOLR_URL')
-    query = 'select?fl=bibcode&cursorMark={}&q=*%3A*&rows=20000&sort=bibcode%20asc%2Cid%20asc&wt=json'
     bibcodes = []
+    solr_url = config.get('SOLR_URL')
+    export_url = solr_url + "export"
+    params = {"q": "*:*", "fl": "bibcode", "sort": "bibcode asc"}
 
     try:
-        current_cursormark = '*'
-        last_cursormark = None
-        while current_cursormark != last_cursormark:
-            url = urljoin(solr_url, query.format(current_cursormark))
-            r = requests.get(url)
-            r.raise_for_status()
-            last_cursormark = current_cursormark
-            j = r.json()
-            current_cursormark = j.get('nextCursorMark')
-            docs = j.get('response', {}).get('docs', [])
-            bibcodes.extend(x['bibcode'] for x in docs)
-    except:
-        logger.exception("Failed retrieving bibcodes from solr")
+        client = httpx.Client(http1=False, http2=True, timeout=httpx.Timeout(30, read=15))
+        with client, client.stream("GET", export_url, params=params) as resp:
+            resp.raise_for_status()
+            events = ijson.sendable_list()
+            parser = ijson.parse_coro(events)
+            for chunk in resp.iter_bytes():
+                parser.send(chunk)
+                for prefix, _, value in events:
+                    if prefix == "response.docs.item.bibcode":
+                        bibcodes.append(value)
+                    elif prefix == "response.docs.item.EXCEPTION":
+                        raise Exception(f"Solr reported an error mid-export: {value}")
+                del events[:]
+            parser.close()
+    except Exception as err:
+        logger.warning("Failed to export a list of bibcodes from Solr: %s" % err)
         return []
     else:
         return bibcodes

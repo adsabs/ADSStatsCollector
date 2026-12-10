@@ -1,5 +1,7 @@
-adsputils==1.2.8
+adsputils==1.5.10
 psycopg2-binary==2.8.6
 git+https://github.com/interputed/grapi.git@8438be4da1ba7374e216449303beb50d41712f10
 google-api-python-client==1.7.4
 oauth2client==4.1.3
+httpx[http2]==0.28.1
+ijson>=3.3.0
